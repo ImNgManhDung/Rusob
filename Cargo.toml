@@ -1,0 +1,56 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/obf-config",
+    "crates/obf-artifact-scanner",
+    "crates/obf-evaluator",
+    "crates/obf-mapping",
+    "crates/obf-parser",
+    "crates/obf-codegen",
+    "crates/obf-passes/rename",
+    "crates/obf-passes/numeric",
+    "crates/obf-passes/string-encrypt",
+    "crates/obf-passes/dead-code",
+    "crates/obf-passes/control-flow",
+    "crates/obf-passes/runtime-shield",
+    "crates/obf-passes/server-split",
+    "crates/obf-passes/virtualize",
+    "crates/obf-passes",
+    "crates/obf-validator",
+    "crates/obf-cli",
+    "examples/sample-app",
+]
+exclude = ["target", "fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["nmdung.dev"]
+repository = "https://github.com/ImNgManhDung/Rusob"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "1.1"
+glob = "0.3"
+thiserror = "2.0"
+anyhow = "1.0"
+syn = { version = "2.0", features = ["full", "visit", "visit-mut"] }
+quote = "1.0"
+proc-macro2 = { version = "1.0", features = ["span-locations"] }
+prettyplease = "0.2"
+rand = "0.8"
+rand_chacha = "0.3"
+sha2 = "0.10"
+walkdir = "2.5"
+clap = { version = "4", features = ["derive"] }
+rayon = "1.10"
+tempfile = "3"
+object = { version = "0.36", default-features = false, features = ["read", "elf", "macho", "pe"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

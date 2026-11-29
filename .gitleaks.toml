@@ -1,0 +1,15 @@
+title = "Rusob Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic secret-scanner test fixtures in obf-artifact-scanner (never real credentials)"
+condition = "AND"
+paths = [
+    '''^crates/obf-artifact-scanner/''',
+]
+regexes = [
+    '''ghp_1234567890abcdef1234567890abcdef1234''',
+    '''utf8_boundary_secret_1234''',
+]

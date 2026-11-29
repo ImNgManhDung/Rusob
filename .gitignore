@@ -1,0 +1,4 @@
+# Build & IDE
+**/target/
+**/*.rs.bk
+**/.DS_Store

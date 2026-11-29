@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # pinned
+        with:
+          toolchain: "1.85.0"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Check MSRV Compilation & Library Tests
+        run: cargo test --workspace --lib --locked
+
+  test-and-validate:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Check Rust Formatting
+        run: cargo fmt --all -- --check
+      - name: Run Clippy Lints
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - name: Run Workspace Unit & Integration Tests
+        run: cargo test --workspace --locked
+      - name: End-to-End Obfuscation, Scan, Eval, Virtualize, Release/Tiny & Restore Validation
+        shell: bash
+        run: |
+          cargo run --locked -p obf-cli --bin rust-obfuscator -- scan examples/sample-app --fail-on-secrets
+          cargo run --locked -p obf-cli --bin rust-obfuscator -- obfuscate examples/sample-app \
+            --output target/ci-sample-app-obfuscated \
+            --dist-dir target/ci-sample-app-dist \
+            --fail-on-secrets \
+            --level high \
+            --virtualize \
+            --seed 20261112 \
+            --test \
+            --release \
+            --tiny \
+            --verbose
+          cargo run --locked -p obf-cli --bin cargo-obf -- obf validate target/ci-sample-app-obfuscated --test
+          cargo run --locked -p obf-cli --bin rust-obfuscator -- eval \
+            examples/sample-app \
+            target/ci-sample-app-obfuscated \
+            --dist target/ci-sample-app-dist \
+            --output target/ci-eval.md
+          cargo run --locked -p obf-cli --bin rust-obfuscator -- restore \
+            --mapping target/ci-sample-app-obfuscated/target/obf-mapping.json \
+            --input target/ci-sample-app-obfuscated/src/lib.rs
+      - name: Check Fuzz Crate Compilation
+        if: runner.os == 'Linux'
+        run: cargo check --manifest-path fuzz/Cargo.toml --locked

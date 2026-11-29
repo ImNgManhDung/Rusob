@@ -1,0 +1,219 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test & Lint Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Check Rust Formatting
+        run: cargo fmt --all -- --check
+      - name: Run Clippy Lints
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - name: Run Workspace Tests
+        run: cargo test --workspace --locked
+      - name: Verify Release Tag Matches Workspace Version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          WS_VER="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+          if [ "$TAG_VER" != "$WS_VER" ]; then
+            echo "Error: release tag v$TAG_VER does not match Cargo.toml workspace version $WS_VER" >&2
+            exit 1
+          fi
+      - name: Run cargo-audit (RustSec)
+        uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run cargo-audit on fuzz/Cargo.lock (RustSec)
+        uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          cargo-lock-path: fuzz/Cargo.lock
+
+  build:
+    name: Build (${{ matrix.target }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            archive: tar.gz
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            archive: tar.gz
+            musl_x64: true
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-latest
+            archive: tar.gz
+            cross_linux_arm64: true
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+            archive: tar.gz
+            zigbuild: true
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            archive: tar.gz
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            archive: tar.gz
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            archive: zip
+          - target: aarch64-pc-windows-msvc
+            os: windows-latest
+            archive: zip
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Install Linux x64 musl tools
+        if: matrix.musl_x64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+
+      - name: Install ARM64 Linux cross-linker
+        if: matrix.cross_linux_arm64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: Install Zig & cargo-zigbuild (for aarch64 musl)
+        if: matrix.zigbuild
+        uses: goto-bus-stop/setup-zig@abea47f85e598557f500fa1fd2ab7464fcb39406 # v2.2.1
+        with:
+          version: 0.13.0
+
+      - name: Install cargo-zigbuild
+        if: matrix.zigbuild
+        uses: taiki-e/install-action@a6189152803d508fe48e8ae92a287d10e032f543 # cargo-zigbuild
+        with:
+          tool: cargo-zigbuild@0.19.8
+
+      - name: Build release binaries
+        shell: bash
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: |
+          if [ "${{ matrix.zigbuild }}" = "true" ]; then
+            cargo zigbuild --release --locked -p obf-cli --target ${{ matrix.target }}
+          else
+            cargo build --release --locked -p obf-cli --target ${{ matrix.target }}
+          fi
+
+      - name: Package artifacts (Unix)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          if command -v readelf >/dev/null 2>&1; then
+            for bin in "target/${{ matrix.target }}/release/rust-obfuscator" "target/${{ matrix.target }}/release/cargo-obf"; do
+              if readelf -S "$bin" 2>/dev/null | grep -Eq '\.debug_(info|line)'; then
+                echo "Error: unstripped DWARF debug section found in $bin" >&2
+                exit 1
+              fi
+            done
+          elif command -v otool >/dev/null 2>&1; then
+            for bin in "target/${{ matrix.target }}/release/rust-obfuscator" "target/${{ matrix.target }}/release/cargo-obf"; do
+              if otool -l "$bin" 2>/dev/null | grep -q '__DWARF'; then
+                echo "Error: unstripped DWARF segment found in $bin" >&2
+                exit 1
+              fi
+            done
+          fi
+          TAG="${GITHUB_REF_NAME:-dev}"
+          PKG_NAME="rusob-${TAG}-${{ matrix.target }}"
+          STAGE_DIR="dist/${PKG_NAME}"
+          mkdir -p "${STAGE_DIR}"
+          cp "target/${{ matrix.target }}/release/rust-obfuscator" "${STAGE_DIR}/"
+          cp "target/${{ matrix.target }}/release/cargo-obf" "${STAGE_DIR}/"
+          cp LICENSE-MIT LICENSE-APACHE README.md obfuscator.example.toml "${STAGE_DIR}/"
+          tar -C dist -czf "dist/${PKG_NAME}.tar.gz" "${PKG_NAME}"
+          rm -rf "${STAGE_DIR}"
+
+      - name: Package artifacts (Windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "dev" }
+          $pkgName = "rusob-$tag-${{ matrix.target }}"
+          $stageDir = "dist/$pkgName"
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/rust-obfuscator.exe" "$stageDir/"
+          Copy-Item "target/${{ matrix.target }}/release/cargo-obf.exe" "$stageDir/"
+          if (Get-ChildItem -Path $stageDir -Filter *.pdb -Recurse) {
+            Write-Error "Error: unexpected .pdb debug file found in release stage dir"
+            exit 1
+          }
+          Copy-Item "LICENSE-MIT", "LICENSE-APACHE", "README.md", "obfuscator.example.toml" "$stageDir/"
+          Compress-Archive -Path $stageDir -DestinationPath "dist/$pkgName.zip" -Force
+          Remove-Item -Recurse -Force $stageDir
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rusob-${{ matrix.target }}
+          path: dist/*
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Attest Build Provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            dist/rusob-*
+            dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          generate_release_notes: true
+          files: dist/*

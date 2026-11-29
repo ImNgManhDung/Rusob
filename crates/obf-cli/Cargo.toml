@@ -1,0 +1,27 @@
+[package]
+name = "obf-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "rust-obfuscator"
+path = "src/main.rs"
+
+[[bin]]
+name = "cargo-obf"
+path = "src/bin/cargo-obf.rs"
+
+[dependencies]
+clap.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+obf-artifact-scanner = { path = "../obf-artifact-scanner" }
+obf-config = { path = "../obf-config" }
+obf-evaluator = { path = "../obf-evaluator" }
+obf-mapping = { path = "../obf-mapping" }
+obf-validator = { path = "../obf-validator" }

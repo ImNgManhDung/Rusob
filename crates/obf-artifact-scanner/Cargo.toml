@@ -1,0 +1,20 @@
+[package]
+name = "obf-artifact-scanner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+obf-config = { path = "../obf-config" }
+serde.workspace = true
+serde_json.workspace = true
+glob.workspace = true
+walkdir.workspace = true
+thiserror.workspace = true
+object.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+

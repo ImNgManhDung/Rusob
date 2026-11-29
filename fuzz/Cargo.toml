@@ -1,0 +1,61 @@
+[package]
+name = "rusob-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+obf-passes = { path = "../crates/obf-passes" }
+obf-artifact-scanner = { path = "../crates/obf-artifact-scanner" }
+obf-evaluator = { path = "../crates/obf-evaluator" }
+obf-config = { path = "../crates/obf-config" }
+obf-mapping = { path = "../crates/obf-mapping" }
+obf-parser = { path = "../crates/obf-parser" }
+obf-codegen = { path = "../crates/obf-codegen" }
+
+[[bin]]
+name = "pipeline_arbitrary"
+path = "fuzz_targets/pipeline_arbitrary.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "virtualize_pass"
+path = "fuzz_targets/virtualize_pass.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "string_encrypt_pass"
+path = "fuzz_targets/string_encrypt_pass.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "control_flow_numeric"
+path = "fuzz_targets/control_flow_numeric.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scanner_secrets"
+path = "fuzz_targets/scanner_secrets.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "evaluator_parser"
+path = "fuzz_targets/evaluator_parser.rs"
+test = false
+doc = false
+bench = false
+

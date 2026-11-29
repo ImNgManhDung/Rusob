@@ -1,0 +1,29 @@
+[package]
+name = "obf-passes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+syn.workspace = true
+obf-config = { path = "../obf-config" }
+obf-codegen = { path = "../obf-codegen" }
+obf-mapping = { path = "../obf-mapping" }
+obf-parser = { path = "../obf-parser" }
+obf-pass-rename = { path = "rename" }
+obf-pass-numeric = { path = "numeric" }
+obf-pass-string-encrypt = { path = "string-encrypt" }
+obf-pass-dead-code = { path = "dead-code" }
+obf-pass-control-flow = { path = "control-flow" }
+obf-pass-runtime-shield = { path = "runtime-shield" }
+obf-pass-server-split = { path = "server-split" }
+obf-pass-virtualize = { path = "virtualize" }
+
+[dev-dependencies]
+rand.workspace = true
+rand_chacha.workspace = true
+tempfile.workspace = true
+

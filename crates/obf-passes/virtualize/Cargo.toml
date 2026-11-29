@@ -1,0 +1,23 @@
+[package]
+name = "obf-pass-virtualize"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+syn.workspace = true
+quote.workspace = true
+proc-macro2.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+sha2.workspace = true
+obf-config = { path = "../../obf-config" }
+obf-mapping = { path = "../../obf-mapping" }
+obf-parser = { path = "../../obf-parser" }
+
+[dev-dependencies]
+obf-codegen = { path = "../../obf-codegen" }
+tempfile.workspace = true

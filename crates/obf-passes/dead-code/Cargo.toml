@@ -1,0 +1,21 @@
+[package]
+name = "obf-pass-dead-code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+syn.workspace = true
+quote.workspace = true
+proc-macro2.workspace = true
+rand.workspace = true
+obf-config = { path = "../../obf-config" }
+obf-parser = { path = "../../obf-parser" }
+
+[dev-dependencies]
+obf-codegen = { path = "../../obf-codegen" }
+obf-mapping = { path = "../../obf-mapping" }
+

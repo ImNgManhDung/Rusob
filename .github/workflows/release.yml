@@ -60,15 +60,15 @@ jobs:
           - target: x86_64-unknown-linux-musl
             os: ubuntu-latest
             archive: tar.gz
-            musl_x64: true
+            musl_native: true
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-latest
             archive: tar.gz
             cross_linux_arm64: true
           - target: aarch64-unknown-linux-musl
-            os: ubuntu-latest
+            os: ubuntu-24.04-arm
             archive: tar.gz
-            zigbuild: true
+            musl_native: true
           - target: x86_64-apple-darwin
             os: macos-latest
             archive: tar.gz
@@ -97,8 +97,8 @@ jobs:
         with:
           key: release-${{ matrix.target }}
 
-      - name: Install Linux x64 musl tools
-        if: matrix.musl_x64
+      - name: Install Linux musl tools
+        if: matrix.musl_native
         run: |
           sudo apt-get update
           sudo apt-get install -y musl-tools
@@ -109,28 +109,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu
 
-      - name: Install Zig & cargo-zigbuild (for aarch64 musl)
-        if: matrix.zigbuild
-        uses: goto-bus-stop/setup-zig@abea47f85e598557f500fa1fd2ab7464fcb39406 # v2.2.1
-        with:
-          version: 0.13.0
-
-      - name: Install cargo-zigbuild
-        if: matrix.zigbuild
-        uses: taiki-e/install-action@a6189152803d508fe48e8ae92a287d10e032f543 # cargo-zigbuild
-        with:
-          tool: cargo-zigbuild@0.19.8
-
       - name: Build release binaries
         shell: bash
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
-        run: |
-          if [ "${{ matrix.zigbuild }}" = "true" ]; then
-            cargo zigbuild --release --locked -p obf-cli --target ${{ matrix.target }}
-          else
-            cargo build --release --locked -p obf-cli --target ${{ matrix.target }}
-          fi
+        run: cargo build --release --locked -p obf-cli --target ${{ matrix.target }}
 
       - name: Package artifacts (Unix)
         if: matrix.archive == 'tar.gz'

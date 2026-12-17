@@ -21,6 +21,8 @@ on:
 
 permissions:
   contents: read
+  issues: write
+  checks: write
 
 jobs:
   rustsec-audit:
